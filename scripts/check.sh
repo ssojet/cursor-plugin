@@ -64,7 +64,8 @@ for (const name of ['ssojet-add-sso', 'ssojet-debug']) {
   if (!meta.description) fail(`${path}: description missing`);
 }
 
-for (const path of ['README.md', 'LICENSE']) if (!existsSync(path)) fail(`${path} missing`);
+const docs = ['README.md', 'CONTRIBUTING.md', 'CHANGELOG.md', 'SECURITY.md'];
+for (const path of [...docs, 'LICENSE']) if (!existsSync(path)) fail(`${path} missing`);
 
 // Content that must never ship
 const banned = [
@@ -82,14 +83,14 @@ const banned = [
   [/signoutRedirect|post_logout_redirect_uri|postLogoutRedirectUri|\.logoff\(\)/, 'provider logout is not available; clear the local session'],
   [/(console\.log|print|println|Log\.d|error_log)\(.*(access.?token|authenticated)/i, 'logs a token or user claims'],
 ];
-for (const path of ['.cursor-plugin', 'skills', 'rules', 'commands', 'README.md'].flatMap(walk)) {
+for (const path of ['.cursor-plugin', 'skills', 'rules', 'commands', ...docs].flatMap(walk)) {
   read(path).split('\n').forEach((line, i) => {
     for (const [pattern, why] of banned) if (pattern.test(line)) fail(`${path}:${i + 1}: ${why}`);
   });
 }
 
-// Relative markdown links under skills/ must resolve (code blocks and inline code are ignored)
-for (const path of walk('skills').filter((p) => p.endsWith('.md'))) {
+// Relative markdown links in skills/ and the root documents must resolve (code blocks and inline code are ignored)
+for (const path of [...walk('skills'), ...docs.flatMap(walk)].filter((p) => p.endsWith('.md'))) {
   const prose = read(path).replace(/^ *```[\s\S]*?^ *```/gm, (block) => block.replace(/[^\n]/g, '')).replace(/`[^`\n]*`/g, '');
   prose.split('\n').forEach((line, i) => {
     for (const [, target] of line.matchAll(/\]\(\s*<?([^)\s>]+)/g)) {

@@ -33,7 +33,8 @@ Run the following command to install the required library:
 
 ```bash
 npm install angular-auth-oidc-client@22   # Angular 20 or later
-npm install angular-auth-oidc-client@19   # Angular 15 to 19
+npm install angular-auth-oidc-client@19   # Angular 16 to 19
+npm install angular-auth-oidc-client@16   # Angular 15
 ```
 
 Run only the line that matches your Angular version.
@@ -44,7 +45,7 @@ Register the OIDC module in your `app.config.ts` (standalone) or `app.module.ts`
 
 ```typescript
 // app.config.ts (Standalone API - Angular 15+)
-import { ApplicationConfig } from '@angular/core';
+import { ApplicationConfig } from '@angular/core'; // Angular 15: from '@angular/platform-browser'
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { provideAuth, LogLevel } from 'angular-auth-oidc-client';
@@ -235,7 +236,36 @@ export class AuthCallbackComponent implements OnInit {
 }
 ```
 
-#### Substep 2.7: Configure Routes
+#### Substep 2.7: Restore the Session at App Start
+
+Call `checkAuth()` once when the app starts, so that a page reload restores the signed-in session. Skip it on the callback route: the callback component calls it there, and a second call fails the login. Add this to your existing root component (`app.component.ts`, or `app.ts` in newer projects); keep its template and other code.
+
+```typescript
+// src/app/app.component.ts
+import { Component, OnInit } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { OidcSecurityService } from 'angular-auth-oidc-client';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [RouterOutlet],
+  template: `<router-outlet></router-outlet>`,
+})
+export class AppComponent implements OnInit {
+  constructor(private oidcService: OidcSecurityService) {}
+
+  ngOnInit(): void {
+    if (!window.location.pathname.endsWith('/auth/callback')) {
+      this.oidcService.checkAuth().subscribe({
+        error: () => console.warn('Could not restore the SSO session'),
+      });
+    }
+  }
+}
+```
+
+#### Substep 2.8: Configure Routes
 
 Update your `app.routes.ts` to include the callback route. Keep your other routes.
 
@@ -266,14 +296,15 @@ export const routes: Routes = [
    - You should be redirected to the SSOJet login page.
 6. Authenticate with SSOJet.
    - You should be redirected back to `/auth/callback` and then to `/dashboard`.
-7. Log out, then sign in with an email and password and confirm your existing password login still works.
-8. Start an SSO login and stop at the SSOJet sign-in page. In the same browser tab, open `http://localhost:4200/auth/callback?code=test&state=wrong` and confirm the app returns to the login page with `error=oidc_failed`.
+7. Sign in with SSO again, reload `/dashboard`, and confirm you stay signed in.
+8. Log out, then sign in with an email and password and confirm your existing password login still works.
+9. Start an SSO login and stop at the SSOJet sign-in page. In the same browser tab, open `http://localhost:4200/auth/callback?code=test&state=wrong` and confirm the app returns to the login page with `error=oidc_failed`.
 
 ## 3. Additional Considerations
 
 - **Error Handling**: Subscribe to `OidcSecurityService` events to handle specific OIDC errors gracefully.
 - **Styling**: Adapt the example template to match your application's design system (e.g., Angular Material).
-- **Security**: Since this is a SPA, **PKCE** is automatically handled by `angular-auth-oidc-client`. Never store a Client Secret in the front-end.
+- **Security**: `angular-auth-oidc-client` handles **PKCE** and checks `state`, `nonce`, and the `id_token` signature, `iss`, `aud`, and `exp`. Do not set `disableIdTokenValidation` or `issValidationOff`. These checks run in the browser and protect only the SPA: a backend must validate every token it receives itself (signature from JWKS, `iss`, expected audience, `exp`) and must never trust user data sent from the SPA. Never store a Client Secret in the front-end.
 - **Route Guards**: The library's `autoLoginPartialRoutesGuard` sends visitors straight to SSOJet. If your app also has password login, extend your existing guard to accept either session instead.
 - **Logout**: SSOJet discovery does not publish a logout endpoint. Clear the local session and tokens.
 

@@ -41,12 +41,13 @@ Enable developers to build **B2B SaaS team management** by correctly handling:
 5. **Client Identification**
    * All Management API calls **MUST** include `client_id` as a query parameter.
    * Format: `?client_id=<management_client_id>`
+   * The management client ID and secret are `SSOJET_MGMT_CLIENT_ID` and `SSOJET_MGMT_CLIENT_SECRET`. They are separate from the login application's `SSOJET_CLIENT_ID` and `SSOJET_CLIENT_SECRET`.
 
 ## Step-by-Step Instructions
 
 ### 1️⃣ Obtain a Management Token (Backend Only)
 
-Use **Client Credentials Grant** with `sys_owner` scope.
+Use **Client Credentials Grant** with `sys_owner` scope. Fill `client_id` and `client_secret` from `SSOJET_MGMT_CLIENT_ID` and `SSOJET_MGMT_CLIENT_SECRET`.
 
 ```json
 {
@@ -80,7 +81,7 @@ To get **all organizations the user belongs to**, call:
 GET /users/{userId}/tenants
 ```
 
-> **API Reference:** [List User Tenants](../../apis/users.md#list-user-tenants)
+> **API Reference:** `references/api-users.md` (List User Tenants)
 >
 > "Returns a complete list of all tenants the user is a member of, along with their associated roles and context within each tenant."
 
@@ -110,7 +111,7 @@ This is the critical "fork in the road" for B2B apps.
          "domains": [ "string" ]
        }
        ```
-       > **API Reference:** [Create Tenant](../../apis/tenants.md#create-tenant)
+       > **API Reference:** `references/api-tenants.md` (Create Tenant)
 
     2. Call **Add User to Tenant API** (`POST /tenants/{id}/users`).
        ```json
@@ -118,10 +119,10 @@ This is the critical "fork in the road" for B2B apps.
          "user_ids": ["current_user_id"]
        }
        ```
-       > **API Reference:** [Add Users to Tenant](../../apis/tenants.md#add-users-to-tenant)
+       > **API Reference:** `references/api-tenants.md` (Add Users to Tenant)
 
     3. Call **List All Roles API** (`GET /roles`) to find the `Owner` role ID.
-       > **API Reference:** [List All Roles](../../apis/roles.md#list-all-roles)
+       > **API Reference:** `references/api-roles.md` (List All Roles)
 
     4. Call **Assign User Roles API** (`POST /tenants/{id}/users/{uid}/roles`).
        ```json
@@ -129,7 +130,7 @@ This is the critical "fork in the road" for B2B apps.
          "role_ids": ["owner_role_id"]
        }
        ```
-       > **API Reference:** [Assign User Roles](../../apis/tenants.md#assign-user-roles)
+       > **API Reference:** `references/api-tenants.md` (Assign User Roles)
 
     5. Auto-select the new tenant and proceed to the dashboard.
 
@@ -194,7 +195,7 @@ Provide a backend endpoint that:
 POST /tenants/{tenantid}/invitations
 ```
 
-> **API Reference:** [Invite Team Member](../../apis/team-invites.md#invite-team-member)
+> **API Reference:** `references/api-team-invites.md` (Invite Team Member)
 >
 > "Generates a new onboarding invitation for a user to join the tenant workspace. This process creates a secure invitation token, associates it with the tenant, and dispatches an invitation email."
 
@@ -233,7 +234,7 @@ Use the **Roles API** to:
 GET /roles
 ```
 
-> **API Reference:** [List All Roles](../../apis/roles.md#list-all-roles)
+> **API Reference:** `references/api-roles.md` (List All Roles)
 >
 > "Retrieves a list of all defined roles within the system."
 

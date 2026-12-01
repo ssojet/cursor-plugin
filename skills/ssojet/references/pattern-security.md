@@ -29,7 +29,7 @@
 |---|---|
 | Server-rendered web (Next.js, Express, Flask, Spring, ASP.NET, Laravel, PHP) | Server session, `HttpOnly; Secure; SameSite=Lax` cookie |
 | SPA (React, Angular) | Memory first; `sessionStorage` if persistence needed. Never `localStorage` for refresh tokens |
-| Android | `EncryptedSharedPreferences` or Keystore-backed storage |
+| Android | App-private storage, encrypted with an Android Keystore-backed key (for example Tink). `EncryptedSharedPreferences` is deprecated |
 | iOS | Keychain |
 
 ## Management API

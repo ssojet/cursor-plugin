@@ -87,7 +87,7 @@ Modify your existing login template (e.g., `templates/login.html`) to include th
     <h1>Sign In</h1>
 
     {% if sso_error %}
-      <p style="color: red;">SSO sign-in failed. Please try again.</p>
+      <p style="color: red;">{{ sso_error }}</p>
     {% endif %}
 
     <!-- keep your existing password action -->
@@ -146,15 +146,52 @@ Modify your existing login template (e.g., `templates/login.html`) to include th
 
 Password logins keep posting to your existing view (`POST /login` in the example form). The new routes only handle SSO: `POST /auth/login` starts it and `GET /auth/callback` finishes it.
 
-**1. Main Application Setup** (`app.py`):
+SSO accounts are matched by `sub` only (the `ssojet_id` column). An existing password account with the same email is rejected with `account_exists`, never linked automatically. To link one, add a flow that its owner starts while signed in with their password: run the SSO login and, after all checks pass, save the verified `sub` in `ssojet_id` on the signed-in account.
 
-Merge this into your app. It defines only `GET /login`, so keep your password handler. If your app already has a `/login` view, do not add a second one: pass `sso_error` from the existing view instead. If your app already has `/dashboard` and logout views, keep them and make sure they read the user your app expects.
+**1. Account Store** (`lib/accounts.py`):
+
+An in-memory placeholder so the sample runs on its own. Replace these functions with queries on your user table.
+
+```python
+## lib/accounts.py
+"""In-memory placeholder: accounts are lost on restart.
+
+Replace with your user table, which needs a unique, nullable `ssojet_id` column.
+"""
+import itertools
+
+_users = []
+_ids = itertools.count(1)
+
+
+def find_by_id(user_id):
+    return next((u for u in _users if u['id'] == user_id), None)
+
+
+def find_by_ssojet_id(sub):
+    return next((u for u in _users if u['ssojet_id'] == sub), None)
+
+
+def find_by_email(email):
+    return next((u for u in _users if u['email'].lower() == email.lower()), None)
+
+
+def create_sso_user(sub, email, name):
+    user = {'id': next(_ids), 'email': email, 'name': name, 'ssojet_id': sub}
+    _users.append(user)
+    return user
+```
+
+**2. Main Application Setup** (`app.py`):
+
+Merge this into your app. It defines only `GET /login`, so keep your password handler. If your app already has a `/login` view, do not add a second one: pass `sso_error` from the existing view instead. If your app already has `/dashboard` and logout views, keep them. At the end of the callback, sign the user in the same way your password login does (the same session key, or `login_user(...)` with Flask-Login).
 
 ```python
 ## app.py
 import os
 from dotenv import load_dotenv
 from flask import Flask, jsonify, redirect, session, render_template, request
+from lib import accounts
 from lib.oidc import oauth, init_oauth
 
 load_dotenv()
@@ -166,9 +203,16 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
 ## Initialize OAuth
 init_oauth(app)
 
+## Fixed messages only: the query parameter itself never reaches the page.
+SSO_ERRORS = {
+    'oidc_failed': 'SSO sign-in failed. Please try again.',
+    'sso_unavailable': 'SSO sign-in failed. Please try again.',
+    'account_exists': 'An account with this email already exists. Sign in with your password.',
+}
+
 @app.route('/login')
 def login_page():
-    sso_error = request.args.get('error') in ('oidc_failed', 'sso_unavailable')
+    sso_error = SSO_ERRORS.get(request.args.get('error'))
     return render_template('login.html', sso_error=sso_error)
 
 @app.route('/auth/login', methods=['POST'])
@@ -190,21 +234,41 @@ def sso_login():
 def callback():
     try:
         token = oauth.ssojet.authorize_access_token()
-        userinfo = token.get('userinfo') or oauth.ssojet.userinfo()
+        # Authlib sets 'userinfo' only after it validates the id_token and its nonce.
+        claims = token.get('userinfo')
+        if not claims:
+            raise ValueError('token response has no id_token')
+        profile = dict(claims)
+        if not profile.get('email'):
+            extra = oauth.ssojet.userinfo(token=token)
+            if extra.get('sub') != claims['sub']:
+                raise ValueError('userinfo sub does not match the id_token')
+            profile['email'] = extra.get('email')
+            profile.setdefault('name', extra.get('name'))
+        sub, email = profile.get('sub'), profile.get('email')
+        if not sub or not email:
+            raise ValueError('sub or email missing')
     except Exception as error:
         app.logger.warning('OIDC callback failed: %s', type(error).__name__)
         return redirect('/login?error=oidc_failed')
 
+    user = accounts.find_by_ssojet_id(sub)
+    if user is None:
+        # Never attach an SSO login to an existing account by email alone.
+        if accounts.find_by_email(email):
+            return redirect('/login?error=account_exists')
+        user = accounts.create_sso_user(sub, email, profile.get('name') or email)
+
     session.clear()
-    session['user'] = dict(userinfo)
+    session['user_id'] = user['id']
     return redirect('/dashboard')
 
 @app.route('/dashboard')
 def dashboard():
-    user = session.get('user')
+    user = accounts.find_by_id(session.get('user_id'))
     if not user:
         return redirect('/login')
-    return jsonify(user)  # never interpolate claims into HTML unescaped
+    return jsonify(user)  # never interpolate user data into HTML unescaped
 
 @app.route('/auth/logout', methods=['POST'])
 def logout():

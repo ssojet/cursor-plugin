@@ -25,10 +25,10 @@ There is **no user interaction**; this is a server-to-server authentication flow
 
 | Goal | Endpoint | Body |
 |---|---|---|
-| Protect your own API with SSOJet tokens | `token_endpoint` from `<issuer>/.well-known/openid-configuration` (`https://your-project.auth.ssojet.com/oauth2/token`) | form encoded |
+| Get a token for your own API | `token_endpoint` from `<issuer>/.well-known/openid-configuration` (`https://your-project.auth.ssojet.com/oauth2/token`) | form encoded |
 | Call the SSOJet Management API at `api.ssojet.com` | `https://api.ssojet.com/api/v1/oauth2/token` | JSON, `scope: "sys_owner"` |
 
-Management API token (server side only):
+Management API token (server side only). It uses `SSOJET_MGMT_CLIENT_ID` and `SSOJET_MGMT_CLIENT_SECRET`, which are separate from the login application's `SSOJET_CLIENT_ID` and `SSOJET_CLIENT_SECRET`:
 
 ```javascript
 async function getManagementToken() {
@@ -36,8 +36,8 @@ async function getManagementToken() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      client_id: process.env.SSOJET_CLIENT_ID,
-      client_secret: process.env.SSOJET_CLIENT_SECRET,
+      client_id: process.env.SSOJET_MGMT_CLIENT_ID,
+      client_secret: process.env.SSOJET_MGMT_CLIENT_SECRET,
       scope: 'sys_owner',
       grant_type: 'client_credentials',
     }),
@@ -49,7 +49,9 @@ async function getManagementToken() {
 
 Reference: https://ssojet.com/docs/en/authentication/machine-to-machine-authentication
 
-The examples below protect your own API.
+The examples below fetch a token for calling your own API. In them, `SSOJET_CLIENT_ID` and `SSOJET_CLIENT_SECRET` hold the M2M application's credentials; if the same project also has SSOJet login, store the M2M credentials under separate names.
+
+Fetching a token protects nothing by itself. The API that receives it must validate each bearer token: signature against the issuer's JWKS, `iss` equal to the issuer URL with its trailing slash, `exp`, and the expected audience and scopes.
 
 ## 3. Implementation Steps
 

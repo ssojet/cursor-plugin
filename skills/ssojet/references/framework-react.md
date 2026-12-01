@@ -99,8 +99,11 @@ export default function LoginPage() {
     e.preventDefault();
 
     if (isSSO) {
-      // Trigger SSO login via the OIDC library with login_hint
+      // Trigger SSO login via the OIDC library with login_hint.
+      // The library sends no nonce unless you pass one; it checks the id_token against it.
+      // crypto.randomUUID() needs HTTPS or localhost.
       await auth.signinRedirect({
+        nonce: crypto.randomUUID(),
         extraQueryParams: { login_hint: email },
       });
       return;
@@ -249,7 +252,7 @@ export default function Dashboard() {
 
 - **Error Handling**: Use `auth.error` from the `useAuth` hook to display OIDC-specific errors in the UI.
 - **Styling**: Adapt the example JSX to match your application's design system (e.g., Material UI, Chakra UI).
-- **Security**: Since this is a SPA, **PKCE** is automatically handled by `oidc-client-ts`. Never store a Client Secret in the front-end.
+- **Security**: `oidc-client-ts` handles **PKCE** and checks `state` and the `nonce` you pass to `signinRedirect`. It does **not** verify the `id_token` signature and does not check its `iss`, `aud`, or `exp`, so treat `auth.user.profile` as display data only. A backend must validate every token it receives itself (signature from JWKS, `iss`, expected audience, `exp`) and must never trust `auth.user.profile` sent from the SPA. Never store a Client Secret in the front-end.
 - **Protected Routes**: Create a wrapper component that checks `auth.isAuthenticated` before rendering child routes. If you also have password sessions, accept either one.
 - **Logout**: SSOJet discovery does not publish a logout endpoint. Clear the local session and tokens.
 

@@ -28,6 +28,8 @@ All API requests require a Bearer token and a Client ID.
 
 The bearer token is a Management API token obtained server-side as described in `references/feature-m2m.md`.
 
+The management credentials are `SSOJET_MGMT_CLIENT_ID` and `SSOJET_MGMT_CLIENT_SECRET`, separate from the login application's credentials. `CLIENT_ID` in the examples below is the value of `SSOJET_MGMT_CLIENT_ID`.
+
 **Headers:**
 ```bash
 Authorization: Bearer <your_access_token>
@@ -35,7 +37,7 @@ Authorization: Bearer <your_access_token>
 
 **Query Parameters:**
 ```bash
-client_id=<your_client_id>
+client_id=<management_client_id>
 ```
 
 ## Endpoint Catalog

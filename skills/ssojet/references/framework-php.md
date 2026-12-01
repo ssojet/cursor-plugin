@@ -60,7 +60,10 @@ Modify your login page (`login.php`). Keep your form's current `action` for pass
     <h1>Sign In</h1>
 
     <?php if (isset($_GET['error'])): ?>
-        <p style="color: red;">Authentication failed. Please try again.</p>
+        <!-- fixed messages only: never print the query parameter -->
+        <p style="color: red;"><?= $_GET['error'] === 'account_exists'
+            ? 'An account with this email already exists. Sign in with your password.'
+            : 'Authentication failed. Please try again.' ?></p>
     <?php endif; ?>
 
     <!-- keep your existing password action -->
@@ -110,7 +113,68 @@ function toggleSSO() {
 
 Password logins keep posting to your existing handler. `auth.php` only starts SSO, and `callback.php` finishes it. Keep `display_errors` off in both files: version 1.x of the library raises deprecation notices on PHP 8.4+, and printing them stops the redirect.
 
-**1. Auth Handler** (`auth.php`):
+SSO accounts are matched by `sub` only (the `ssojet_id` column). An existing password account with the same email is rejected with `account_exists`, never linked automatically. To link one, add a flow that its owner starts while signed in with their password: run the SSO login and, after all checks pass, save the verified `sub` in `ssojet_id` on the signed-in account.
+
+**1. Account Store** (`accounts.php`):
+
+A development placeholder so the sample runs on its own. Replace these functions with queries on your users table.
+
+```php
+<?php
+// accounts.php
+// Development placeholder: replace with your users table, which needs a unique, nullable
+// `ssojet_id` column. The JSON file is one level above the project folder, outside the web root.
+
+function users_file(): string
+{
+    return dirname(__DIR__) . '/ssojet-dev-users.json';
+}
+
+function all_users(): array
+{
+    return is_file(users_file())
+        ? json_decode(file_get_contents(users_file()), true, 512, JSON_THROW_ON_ERROR)
+        : [];
+}
+
+function find_user(callable $matches): ?array
+{
+    foreach (all_users() as $user) {
+        if ($matches($user)) {
+            return $user;
+        }
+    }
+    return null;
+}
+
+function find_user_by_id(int $id): ?array
+{
+    return find_user(fn ($user) => $user['id'] === $id);
+}
+
+function find_user_by_ssojet_id(string $sub): ?array
+{
+    return find_user(fn ($user) => $user['ssojet_id'] === $sub);
+}
+
+function find_user_by_email(string $email): ?array
+{
+    return find_user(fn ($user) => strcasecmp($user['email'], $email) === 0);
+}
+
+function create_sso_user(string $sub, string $email, string $name): array
+{
+    $users = all_users();
+    $user = ['id' => count($users) + 1, 'email' => $email, 'name' => $name, 'ssojet_id' => $sub];
+    $users[] = $user;
+    if (file_put_contents(users_file(), json_encode($users, JSON_THROW_ON_ERROR), LOCK_EX) === false) {
+        throw new RuntimeException('Cannot write the user file');
+    }
+    return $user;
+}
+```
+
+**2. Auth Handler** (`auth.php`):
 
 ```php
 <?php
@@ -152,7 +216,7 @@ try {
 }
 ```
 
-**2. Callback Handler** (`callback.php`):
+**3. Callback Handler** (`callback.php`):
 
 ```php
 <?php
@@ -160,6 +224,7 @@ try {
 ini_set('display_errors', '0'); // errors go to the log; printed notices would block the redirects
 session_start();
 require_once __DIR__ . '/vendor/autoload.php';
+require_once __DIR__ . '/accounts.php';
 
 use Jumbojett\OpenIDConnectClient;
 
@@ -182,19 +247,31 @@ try {
     $oidc->setCodeChallengeMethod('S256');
     $oidc->authenticate();
 
-    // Get user info
+    // The library checks nonce and exp only when the id_token has them, so require both.
+    if (!$oidc->getVerifiedClaims('nonce') || !$oidc->getVerifiedClaims('exp')) {
+        throw new RuntimeException('id_token lacks nonce or exp');
+    }
+
     $sub = $oidc->getVerifiedClaims('sub'); // from the validated id_token
-    $name = $oidc->requestUserInfo('name');
-    $email = $oidc->requestUserInfo('email');
+    $info = $oidc->requestUserInfo();
+    if (!$sub || ($info->sub ?? null) !== $sub || empty($info->email)) {
+        throw new RuntimeException('userinfo lacks email or does not match the id_token');
+    }
+
+    $user = find_user_by_ssojet_id($sub);
+    if ($user === null) {
+        // Never attach an SSO login to an existing account by email alone.
+        if (find_user_by_email($info->email) !== null) {
+            header('Location: /login.php?error=account_exists');
+            exit;
+        }
+        $user = create_sso_user($sub, $info->email, $info->name ?? $info->email);
+    }
 
     // New session ID after login prevents session fixation.
     session_regenerate_id(true);
-    // Your app: Create a session for the user
-    $_SESSION['user'] = [
-        'sub'   => $sub,
-        'name'  => $name,
-        'email' => $email,
-    ];
+    // Your app: set the same session values your password login sets.
+    $_SESSION['user_id'] = $user['id'];
 
     header('Location: /dashboard.php');
     exit;
@@ -203,6 +280,24 @@ try {
     header('Location: /login.php?error=oidc_failed');
     exit;
 }
+```
+
+**4. Dashboard** (`dashboard.php`): if you already have one, keep it and make sure it accepts the session set above.
+
+```php
+<?php
+// dashboard.php
+session_start();
+require_once __DIR__ . '/accounts.php';
+
+$user = isset($_SESSION['user_id']) ? find_user_by_id($_SESSION['user_id']) : null;
+if ($user === null) {
+    header('Location: /login.php');
+    exit;
+}
+
+header('Content-Type: application/json'); // escape user data if you render HTML instead
+echo json_encode($user);
 ```
 
 ### Step 3: Test the Modified Connection
@@ -217,7 +312,7 @@ try {
 ## 3. Additional Considerations
 
 - **Security**: Store secrets outside the web root. Use HTTPS in production.
-- **Session Management**: Use secure session configuration in `php.ini` (`session.cookie_httponly=1`, `session.cookie_samesite=Lax`, and `session.cookie_secure=1` over HTTPS). `dashboard.php` must redirect to `login.php` when `$_SESSION['user']` is not set.
+- **Session Management**: Use secure session configuration in `php.ini` (`session.cookie_httponly=1`, `session.cookie_samesite=Lax`, and `session.cookie_secure=1` over HTTPS). Protected pages must redirect to `login.php` when there is no signed-in user.
 - **Source Control**: Add `config.php` to `.gitignore`; it holds your client secret.
 - **Styling**: Adapt the HTML to match your application's design system.
 

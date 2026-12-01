@@ -51,12 +51,48 @@ Add the following to `appsettings.json`:
 
 #### Substep 2.3: Configure OIDC Middleware
 
-Update your `Program.cs` (or `Startup.cs`) to register the OIDC authentication scheme. If your app already configures authentication, keep its setup (default schemes, cookie options, ASP.NET Core Identity) and only chain `.AddOpenIdConnect(...)` onto it; set `options.SignInScheme` to the cookie scheme that should hold the signed-in user. With ASP.NET Core Identity, sign in to `IdentityConstants.ExternalScheme` and finish with your external-login handler.
+Update your `Program.cs` (or `Startup.cs`) to register the OIDC authentication scheme. If your app already configures authentication, keep its setup (default schemes, cookie options, ASP.NET Core Identity) and only chain `.AddOpenIdConnect(...)` onto it; set `options.SignInScheme` to the cookie scheme that should hold the signed-in user. With ASP.NET Core Identity, sign in to `IdentityConstants.ExternalScheme`, leave out `OnTicketReceived`, and finish with your external-login handler, which must find the account by `sub` (`UserLoginInfo`) and never link one by email alone.
 
 The redirect URI is built from the request host and `CallbackPath`, so register `http://localhost:5000/auth/callback` for local development.
 
+SSO accounts are matched by `sub` only (the `ssojet_id` column). An existing password account with the same email is rejected with `account_exists`, never linked automatically. To link one, add a flow that its owner starts while signed in with their password: run the SSO login and, after all checks pass, save the verified `sub` in `ssojet_id` on the signed-in account.
+
+The account lookup runs in `OnTicketReceived`, after every token check has passed. Do not create accounts in `OnTokenValidated`: in the code flow it runs before the `nonce` check. Add this placeholder store so the sample runs on its own:
+
+```csharp
+// Services/UserStore.cs
+public record AppUser(string Id, string Email, string Name, string? SsojetId);
+
+// In-memory placeholder: accounts are lost on restart. Replace it with your user table,
+// which needs a unique, nullable ssojet_id column.
+public class UserStore
+{
+    private readonly List<AppUser> _users = new();
+    private readonly object _lock = new();
+
+    public AppUser? FindBySsojetId(string sub)
+    {
+        lock (_lock) return _users.FirstOrDefault(u => u.SsojetId == sub);
+    }
+
+    public AppUser? FindByEmail(string email)
+    {
+        lock (_lock) return _users.FirstOrDefault(u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public AppUser CreateSsoUser(string sub, string email, string name)
+    {
+        var user = new AppUser(Guid.NewGuid().ToString(), email, name, sub);
+        lock (_lock) _users.Add(user);
+        return user;
+    }
+}
+```
+
 ```csharp
 // Program.cs
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -64,6 +100,7 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddSingleton<UserStore>();
 
 // The cookie scheme stays the default, so protected pages send users to your login page.
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -90,6 +127,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
     options.SaveTokens = true;
     options.GetClaimsFromUserInfoEndpoint = true;
+    options.MapInboundClaims = false; // keep the claim names "sub" and "email"
 
     options.Events = new OpenIdConnectEvents
     {
@@ -108,6 +146,37 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
             context.HandleResponse();
             context.Response.Redirect("/login?error=oidc_failed");
             return Task.CompletedTask;
+        },
+        OnTicketReceived = context =>
+        {
+            var users = context.HttpContext.RequestServices.GetRequiredService<UserStore>();
+            var sub = context.Principal?.FindFirst("sub")?.Value;
+            var email = context.Principal?.FindFirst("email")?.Value;
+            if (string.IsNullOrEmpty(sub) || string.IsNullOrEmpty(email))
+            {
+                return Reject(context, "oidc_failed");
+            }
+
+            var user = users.FindBySsojetId(sub);
+            if (user is null)
+            {
+                // Never attach an SSO login to an existing account by email alone.
+                if (users.FindByEmail(email) is not null)
+                {
+                    return Reject(context, "account_exists");
+                }
+                var name = context.Principal?.FindFirst("name")?.Value ?? email;
+                user = users.CreateSsoUser(sub, email, name);
+            }
+
+            // The session holds the local account. Use the claims your password login uses.
+            context.Principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, user.Id),
+                new Claim(ClaimTypes.Name, user.Name),
+                new Claim(ClaimTypes.Email, user.Email),
+            }, CookieAuthenticationDefaults.AuthenticationScheme));
+            return Task.CompletedTask;
         }
     };
 });
@@ -121,6 +190,14 @@ app.UseAuthorization();
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
+
+// HandleResponse() stops the sign-in. In OnTicketReceived, context.Fail() would not.
+static Task Reject(TicketReceivedContext context, string error)
+{
+    context.HandleResponse();
+    context.Response.Redirect($"/login?error={error}");
+    return Task.CompletedTask;
+}
 ```
 
 #### Substep 2.4: Update Login Page/UI
@@ -211,7 +288,10 @@ public class AccountController : Controller
     {
         if (!string.IsNullOrEmpty(error))
         {
-            ViewBag.Error = "SSO authentication failed. Please try again.";
+            // Fixed messages only: never put the query value into the page.
+            ViewBag.Error = error == "account_exists"
+                ? "An account with this email already exists. Sign in with your password."
+                : "SSO authentication failed. Please try again.";
         }
         return View();
     }

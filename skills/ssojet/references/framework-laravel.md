@@ -10,7 +10,7 @@ This expert AI assistant guide walks you through integrating "Sign in with SSO" 
 - PHP 8.1+ and Composer.
 - An active SSOJet account.
 - [SSO Connection Setup Guide](https://ssojet.com/docs/en/enterprise-sso/integrations)
-- Required package: `laravel/socialite`.
+- Required packages: `laravel/socialite` and `firebase/php-jwt`.
 
 ## 2. Implementation Steps
 
@@ -28,7 +28,7 @@ This expert AI assistant guide walks you through integrating "Sign in with SSO" 
 #### Substep 2.1: Install Dependencies
 
 ```bash
-composer require laravel/socialite:^5.0
+composer require "laravel/socialite:^5.24" "firebase/php-jwt:^7.0"
 ```
 
 #### Substep 2.2: Configure Environment Variables
@@ -55,13 +55,21 @@ Add to `config/services.php`:
 
 #### Substep 2.3: Create SSOJet Socialite Provider
 
+Socialite does not validate an `id_token`, so this provider does it: it sends a one-time `nonce`, verifies the token, and requires `/userinfo` to describe the same `sub`.
+
 ```php
 <?php
 // app/Providers/SSOJetProvider.php
 namespace App\Providers;
 
+use Firebase\JWT\JWK;
+use Firebase\JWT\JWT;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Laravel\Socialite\Two\AbstractProvider;
+use Laravel\Socialite\Two\InvalidStateException;
 use Laravel\Socialite\Two\User;
+use RuntimeException;
 
 class SSOJetProvider extends AbstractProvider
 {
@@ -69,28 +77,97 @@ class SSOJetProvider extends AbstractProvider
     protected $scopeSeparator = ' ';
     protected $usesPKCE = true;
 
+    // Must equal the id_token "iss" claim, trailing slash included.
     private function issuer(): string
     {
-        return rtrim(config('services.ssojet.issuer_url'), '/');
+        return rtrim(config('services.ssojet.issuer_url'), '/') . '/';
     }
 
     protected function getAuthUrl($state)
     {
-        return $this->buildAuthUrlFromBase($this->issuer() . '/authorize', $state);
+        return $this->buildAuthUrlFromBase($this->issuer() . 'authorize', $state);
     }
 
     protected function getTokenUrl()
     {
-        return $this->issuer() . '/oauth2/token';
+        return $this->issuer() . 'oauth2/token';
     }
 
     protected function getUserByToken($token)
     {
         $response = $this->getHttpClient()->get(
-            $this->issuer() . '/userinfo',
+            $this->issuer() . 'userinfo',
             ['headers' => ['Authorization' => 'Bearer ' . $token]]
         );
-        return json_decode($response->getBody(), true);
+        return json_decode((string) $response->getBody(), true);
+    }
+
+    protected function getCodeFields($state = null)
+    {
+        $this->request->session()->put('ssojet_nonce', $nonce = Str::random(40));
+
+        return array_merge(parent::getCodeFields($state), ['nonce' => $nonce]);
+    }
+
+    public function user()
+    {
+        if ($this->user) {
+            return $this->user;
+        }
+
+        if ($this->hasInvalidState()) {
+            throw new InvalidStateException;
+        }
+
+        // pull() removes the nonce, so it is accepted only once.
+        $nonce = $this->request->session()->pull('ssojet_nonce');
+
+        // Also sends the PKCE code_verifier that redirect() stored in the session.
+        $response = $this->getAccessTokenResponse($this->getCode());
+
+        $claims = $this->validateIdToken(Arr::get($response, 'id_token'), $nonce);
+
+        $user = $this->getUserByToken(Arr::get($response, 'access_token'));
+
+        if (($user['sub'] ?? null) !== $claims['sub']) {
+            throw new RuntimeException('userinfo sub does not match the id_token');
+        }
+
+        return $this->userInstance($response, $user);
+    }
+
+    private function validateIdToken(?string $idToken, ?string $nonce): array
+    {
+        if (! $idToken || ! $nonce) {
+            throw new RuntimeException('Missing id_token or nonce');
+        }
+
+        $response = $this->getHttpClient()->get($this->issuer() . '.well-known/jwks.json');
+        $jwks = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+
+        JWT::$leeway = 60; // seconds of clock difference to tolerate
+
+        // Verifies the signature, and exp and nbf when present.
+        // 'RS256' applies to keys that do not name an algorithm.
+        $claims = (array) JWT::decode($idToken, JWK::parseKeySet($jwks, 'RS256'));
+
+        $audience = (array) ($claims['aud'] ?? []);
+
+        if (($claims['iss'] ?? null) !== $this->issuer()) {
+            throw new RuntimeException('Wrong id_token issuer');
+        }
+        if (! in_array($this->clientId, $audience, true)
+            || (count($audience) > 1 && ($claims['azp'] ?? null) !== $this->clientId)) {
+            throw new RuntimeException('Wrong id_token audience');
+        }
+        if (! isset($claims['exp'], $claims['sub'])) {
+            throw new RuntimeException('id_token lacks exp or sub');
+        }
+        if (! hash_equals($nonce, (string) ($claims['nonce'] ?? ''))) {
+            throw new RuntimeException('Wrong id_token nonce');
+        }
+
+        return $claims;
     }
 
     protected function mapUserToObject(array $user)
@@ -184,7 +261,7 @@ Schema::table('users', function (Blueprint $table) {
 });
 ```
 
-To link an existing account, have its owner sign in with their password first, then store the `sub` claim on that account.
+SSO accounts are matched by `sub` only (the `ssojet_id` column). An existing password account with the same email is rejected with `account_exists`, never linked automatically. To link one, add a flow that its owner starts while signed in with their password: run the SSO login and, after all checks pass, save the verified `sub` in `ssojet_id` on the signed-in account.
 
 **SSO Controller** (`app/Http/Controllers/SSOController.php`):
 
@@ -274,7 +351,7 @@ Route::get('/auth/callback', [SSOController::class, 'callback']);
 
 - **Security**: Never commit `.env` to source control.
 - **Database**: Run `php artisan migrate` after adding the `ssojet_id` migration from Substep 2.5.
-- **Identity source**: Socialite is an OAuth 2.0 client and does not read the `id_token`. The user comes from `/userinfo`, requested server to server, and the flow is protected by `state` and PKCE.
+- **Token validation**: Socialite does not validate the `id_token`; `SSOJetProvider` does (signature from JWKS, `iss`, `aud`, `exp`, `nonce`, and matching `/userinfo` `sub`). Keep these checks. Do not call `stateless()`: `state`, `nonce`, and PKCE all rely on the session.
 - **Styling**: Adapt the Blade templates to match your design system.
 
 ## 4. Support

@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.." || exit 1
 exec node --input-type=module - <<'JS'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const failures = [];
 const fail = (message) => failures.push(message);
@@ -85,6 +85,17 @@ const banned = [
 for (const path of ['.cursor-plugin', 'skills', 'rules', 'commands', 'README.md'].flatMap(walk)) {
   read(path).split('\n').forEach((line, i) => {
     for (const [pattern, why] of banned) if (pattern.test(line)) fail(`${path}:${i + 1}: ${why}`);
+  });
+}
+
+// Relative markdown links under skills/ must resolve (code blocks and inline code are ignored)
+for (const path of walk('skills').filter((p) => p.endsWith('.md'))) {
+  const prose = read(path).replace(/^ *```[\s\S]*?^ *```/gm, (block) => block.replace(/[^\n]/g, '')).replace(/`[^`\n]*`/g, '');
+  prose.split('\n').forEach((line, i) => {
+    for (const [, target] of line.matchAll(/\]\(\s*<?([^)\s>]+)/g)) {
+      if (/^([a-z][a-z0-9+.-]*:|#)/i.test(target)) continue;
+      if (!existsSync(join(dirname(path), target.split('#')[0]))) fail(`${path}:${i + 1}: broken relative link ${target}`);
+    }
   });
 }
 

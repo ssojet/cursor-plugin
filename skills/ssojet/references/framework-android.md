@@ -261,7 +261,7 @@ class LoginActivity : ComponentActivity() {
 ## 3. Additional Considerations
 
 - **Security**: PKCE is handled automatically by AppAuth. Never embed Client Secrets in mobile apps.
-- **Token Storage**: Use `EncryptedSharedPreferences` to store tokens securely.
+- **Token Storage**: Encrypt tokens with a key protected by the Android Keystore, for example [Tink](https://developers.google.com/tink) (`com.google.crypto.tink:tink-android`) with a Keystore master key, and keep only the ciphertext in app-private storage, excluded from backups. Do not add `EncryptedSharedPreferences` to new code: Jetpack `androidx.security:security-crypto` is deprecated.
 - **Error Handling**: Handle network failures and token expiry gracefully.
 - **Logout**: SSOJet discovery does not publish a logout endpoint. Clear the local session and tokens.
 

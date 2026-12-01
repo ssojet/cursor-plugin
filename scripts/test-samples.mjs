@@ -189,6 +189,10 @@ try {
 
   console.log(`PASS ${name}`);
 } finally {
-  process.kill(-app.pid);
+  try {
+    process.kill(-app.pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error; // ESRCH: the app already exited
+  }
   await idp.stop();
 }

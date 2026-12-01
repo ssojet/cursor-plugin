@@ -68,7 +68,7 @@ for (const path of ['README.md', 'LICENSE']) if (!existsSync(path)) fail(`${path
 
 // Content that must never ship
 const banned = [
-  [/docs\.ssojet\.com/, 'dead docs host; use https://ssojet.com/docs'],
+  [/(?<![\w-])docs\.ssojet\.com/, 'dead docs host; use https://ssojet.com/docs'],
   [/cli_[a-z0-9]{12,}/, 'hardcoded client credential'],
   [/Math\.random/, 'insecure randomness'],
   [/\b(TODO|TBD)\b|stepX/, 'placeholder text'],

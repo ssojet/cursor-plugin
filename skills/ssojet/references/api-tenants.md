@@ -21,7 +21,6 @@ Need to work with tenants?
 ├─ Fetching a single tenant → GET /tenants/{tenantid}
 ├─ Listing multiple tenants → GET /tenants (with pagination & search)
 ├─ Updating tenant details → PUT /tenants/{tenantid}
-├─ Updating tenant details → PUT /tenants/{tenantid}
 ├─ Removing a tenant → DELETE /tenants/{tenantid}
 ├─ Listing tenant members → GET /tenants/{tenantid}/users
 ├─ Adding users to tenant → POST /tenants/{tenantid}/users
@@ -31,6 +30,8 @@ Need to work with tenants?
 
 ## Authentication Setup
 All API requests require a Bearer token and a Client ID.
+
+The bearer token is a Management API token obtained server-side as described in `references/feature-m2m.md`.
 
 **Headers:**
 ```bash

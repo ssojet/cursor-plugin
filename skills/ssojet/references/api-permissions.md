@@ -22,6 +22,8 @@ Need to work with permissions?
 ## Authentication Setup
 All API requests require a Bearer token and a Client ID.
 
+The bearer token is a Management API token obtained server-side as described in `references/feature-m2m.md`.
+
 **Headers:**
 ```bash
 Authorization: Bearer <your_access_token>

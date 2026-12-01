@@ -22,9 +22,11 @@ Need to manage team invites?
 ## Authentication Setup
 All API requests require a Bearer token and a Client ID.
 
+The bearer token is a Management API token obtained server-side as described in `references/feature-m2m.md`, except for `/auth/tenants/{tenantid}/users`, which takes the signed-in user's access token.
+
 **Headers:**
 ```bash
-Authorization: Bearer <your_access_token>
+Authorization: Bearer ${MANAGEMENT_TOKEN}
 ```
 
 **Query Parameters:**
@@ -49,7 +51,7 @@ client_id=<your_client_id>
 
 ```bash
 curl -X POST "https://api.ssojet.com/api/v1/tenants/tenant_123/invitations?client_id=${CLIENT_ID}" \
-  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Authorization: Bearer ${MANAGEMENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
     "invitee": {
@@ -192,7 +194,7 @@ curl -X DELETE "https://api.ssojet.com/api/v1/tenants/tenant_123/users?client_id
 
 ```bash
 curl -X POST "https://api.ssojet.com/api/v1/tenants/tenant_123/invitations/resend?client_id=${CLIENT_ID}" \
-  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Authorization: Bearer ${MANAGEMENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
     "invitation_id": "inv_12345",
@@ -227,7 +229,7 @@ curl -X POST "https://api.ssojet.com/api/v1/tenants/tenant_123/invitations/resen
 ```bash
 ## 1. Invite
 INVITE_RESP=$(curl -s -X POST "https://api.ssojet.com/api/v1/tenants/${TENANT_ID}/invitations?client_id=${CLIENT_ID}" \
-  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+  -H "Authorization: Bearer ${MANAGEMENT_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{
     "invitee": { "email": "test.invite.'$(date +%s)'@example.com", "first_name": "Test", "last_name": "User" },
@@ -240,9 +242,9 @@ echo "Invite Sent: $INVITE_RESP"
 
 ## 2. List
 curl "https://api.ssojet.com/api/v1/tenants/${TENANT_ID}/invitations?client_id=${CLIENT_ID}&status=pending" \
-  -H "Authorization: Bearer ${ACCESS_TOKEN}"
+  -H "Authorization: Bearer ${MANAGEMENT_TOKEN}"
 
 ## 3. Revoke (Assuming we can fish out the ID from List response if needed, but for now just showing the command)
 ## curl -X DELETE "https://api.ssojet.com/api/v1/tenants/${TENANT_ID}/invitations?client_id=${CLIENT_ID}&invitation_id=<INVITE_ID>" \
-##   -H "Authorization: Bearer ${ACCESS_TOKEN}"
+##   -H "Authorization: Bearer ${MANAGEMENT_TOKEN}"
 ```

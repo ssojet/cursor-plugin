@@ -324,7 +324,7 @@ public class DashboardController {
 </html>
 ```
 
-This sample keeps SSOJet's claims in its own session and signs no one in to a local account. If your app has local accounts, after the callback succeeds find the account by `sub` (a unique, nullable `ssojet_id` column). If none matches and an account with the same email exists, redirect to `/login?error=account_exists`. Never load or link a local account by the SSO `email` alone. Then set the same session value your password login sets.
+This sample keeps SSOJet's claims in its own session and signs no one in to a local account. If your app has local accounts, after the callback succeeds find the account by `sub` (a unique, nullable `ssojet_id` column). If none matches and an account with the same email exists, redirect to `/login?error=account_exists`. Never load or link a local account by the SSO `email` alone. Then set the same session value your password login sets. Spring Security has already signed the SSO user in when your success handling runs, so before redirecting for `account_exists`, log that session out (invalidate the HTTP session and call `SecurityContextHolder.clearContext()`).
 
 ### Step 3: Test the Modified Connection
 

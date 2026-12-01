@@ -1,0 +1,11 @@
+{
+  "name": "ssojet",
+  "version": "1.0.0",
+  "description": "Add enterprise SSO login, machine-to-machine auth, and B2B team management to any app with SSOJet. Covers Next.js, React, Node, Python, Go, .NET, Java, PHP, and mobile.",
+  "author": { "name": "SSOJet", "email": "support@ssojet.com" },
+  "homepage": "https://ssojet.com",
+  "repository": "https://github.com/ssojet/cursor-plugin",
+  "license": "MIT",
+  "keywords": ["ssojet", "sso", "oidc", "oauth", "saml", "scim", "authentication", "enterprise-sso", "multi-tenant", "b2b"],
+  "logo": "assets/logo.png"
+}

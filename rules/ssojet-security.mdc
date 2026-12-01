@@ -1,0 +1,14 @@
+---
+description: Apply when writing or reviewing code that handles SSOJet credentials, OIDC login or callbacks, sessions, tokens, or SSOJet Management API calls.
+alwaysApply: false
+---
+
+# SSOJet security rule
+
+- Never place `SSOJET_CLIENT_SECRET` or a Management API token in browser code, mobile code, public env variables (`NEXT_PUBLIC_*`, `VITE_*`, `REACT_APP_*`), logs, or committed files.
+- Use Authorization Code with PKCE (`S256`) for every login flow, including server apps.
+- Generate `state` and `nonce` with a cryptographically secure generator and verify both on callback.
+- Validate every `id_token`: signature via JWKS, `iss`, `aud`, `exp`, and `nonce`.
+- Never trust user data from an unsigned cookie. Create a new session after login.
+- Link accounts by the `sub` claim. Do not attach an SSO login to an existing account by email alone.
+- Call `https://api.ssojet.com` only from backend code. Resolve tenant context from the authenticated session, not from a client-supplied ID.

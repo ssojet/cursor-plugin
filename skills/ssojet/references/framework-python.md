@@ -150,7 +150,7 @@ SSO accounts are matched by `sub` only (the `ssojet_id` column). An existing pas
 
 **1. Account Store** (`lib/accounts.py`):
 
-An in-memory placeholder so the sample runs on its own. Replace these functions with queries on your user table.
+An in-memory placeholder so the sample runs on its own. If the app already stores users (it does if it has a password login), do not add this placeholder: implement these functions as queries on that table and put that table's IDs in the session. Use the placeholder only in an app with no user table; its IDs are not your users' IDs, so never write them to a session key or claim your password login reads.
 
 ```python
 ## lib/accounts.py
@@ -184,7 +184,7 @@ def create_sso_user(sub, email, name):
 
 **2. Main Application Setup** (`app.py`):
 
-Merge this into your app. It defines only `GET /login`, so keep your password handler. If your app already has a `/login` view, do not add a second one: pass `sso_error` from the existing view instead. If your app already has `/dashboard` and logout views, keep them. At the end of the callback, sign the user in the same way your password login does (the same session key, or `login_user(...)` with Flask-Login).
+Merge this into your app. It defines only `GET /login`, so keep your password handler. If your app already has a `/login` view, do not add a second one: pass `sso_error` from the existing view instead. If your app already has `/dashboard` and logout views, keep them. Once the account functions query your own user table, sign the user in at the end of the callback the same way your password login does (the same session key, or `login_user(...)` with Flask-Login).
 
 ```python
 ## app.py
@@ -260,6 +260,8 @@ def callback():
         user = accounts.create_sso_user(sub, email, profile.get('name') or email)
 
     session.clear()
+    # With queries on your own user table, set what your password login sets.
+    # Never write placeholder IDs to a session key your password login reads.
     session['user_id'] = user['id']
     return redirect('/dashboard')
 

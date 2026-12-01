@@ -40,8 +40,8 @@ Enable developers to build **B2B SaaS team management** by correctly handling:
 
 5. **Client Identification**
    * All Management API calls **MUST** include `client_id` as a query parameter.
-   * Format: `?client_id=<management_client_id>`
-   * The management client ID and secret are `SSOJET_MGMT_CLIENT_ID` and `SSOJET_MGMT_CLIENT_SECRET`. They are separate from the login application's `SSOJET_CLIENT_ID` and `SSOJET_CLIENT_SECRET`.
+   * Format: `?client_id=<application_client_id>`
+   * `CLIENT_ID` in the examples below is the `client_id` query parameter, which the API reference describes only as "Your application client ID". SSOJet's documentation does not say whether this is the management application's client ID (`SSOJET_MGMT_CLIENT_ID`) or the login application's (`SSOJET_CLIENT_ID`). Ask the developer which one their project expects, and confirm it with one read call (for example `GET /roles?limit=1`) before writing the rest of the integration.
 
 ## Step-by-Step Instructions
 

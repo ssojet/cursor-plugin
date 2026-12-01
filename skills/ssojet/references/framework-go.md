@@ -378,6 +378,8 @@ func LogoutHandler(w http.ResponseWriter, r *http.Request) {
 }
 ```
 
+This sample keeps SSOJet's claims in its own session and signs no one in to a local account. If your app has local accounts, after the callback succeeds find the account by `sub` (a unique, nullable `ssojet_id` column). If none matches and an account with the same email exists, redirect to `/login?error=account_exists`. Never load or link a local account by the SSO `email` alone. Then set the same session value your password login sets.
+
 **`main.go`**
 
 ```go
@@ -397,6 +399,7 @@ import (
 var loginErrors = map[string]string{
 	"session_expired": "Your sign-in expired. Please try again.",
 	"oidc_failed":     "SSO sign-in failed. Please try again.",
+	"account_exists":  "An account with this email already exists. Sign in with your password.",
 }
 
 func main() {

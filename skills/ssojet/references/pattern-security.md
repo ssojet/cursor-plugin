@@ -4,7 +4,7 @@
 
 ## Secrets
 
-- `SSOJET_CLIENT_SECRET` and any Management API access token live only in server-side environment variables or a secrets manager. Never in browser bundles, mobile binaries, `NEXT_PUBLIC_*` / `VITE_*` / `REACT_APP_*` variables, or committed files.
+- `SSOJET_CLIENT_SECRET`, `SSOJET_MGMT_CLIENT_SECRET`, `SSOJET_M2M_CLIENT_SECRET`, and any Management API access token live only in server-side environment variables or a secrets manager. Never in browser bundles, mobile binaries, `NEXT_PUBLIC_*` / `VITE_*` / `REACT_APP_*` variables, or committed files.
 - Public clients (React, Angular, Android, iOS) have no client secret. They use Authorization Code + PKCE.
 - Add `.env`, `.env.local`, and equivalents to `.gitignore` before writing credentials.
 

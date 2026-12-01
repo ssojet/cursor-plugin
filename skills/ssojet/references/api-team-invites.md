@@ -24,7 +24,7 @@ All API requests require a Bearer token and a Client ID.
 
 The bearer token is a Management API token obtained server-side as described in `references/feature-m2m.md`, except for `/auth/tenants/{tenantid}/users`, which takes the signed-in user's access token.
 
-The management credentials are `SSOJET_MGMT_CLIENT_ID` and `SSOJET_MGMT_CLIENT_SECRET`, separate from the login application's credentials. `CLIENT_ID` in the examples below is the value of `SSOJET_MGMT_CLIENT_ID`. For the `/auth/...` endpoint, confirm in the API reference which client ID it expects.
+The management credentials are `SSOJET_MGMT_CLIENT_ID` and `SSOJET_MGMT_CLIENT_SECRET`, separate from the login application's credentials. `CLIENT_ID` in the examples below is the `client_id` query parameter, which the API reference describes only as "Your application client ID". SSOJet's documentation does not say whether this is the management application's client ID (`SSOJET_MGMT_CLIENT_ID`) or the login application's (`SSOJET_CLIENT_ID`). Ask the developer which one their project expects, and confirm it with one read call (for example `GET /roles?limit=1`) before writing the rest of the integration. The `/auth/...` endpoint is not in the API reference; it is described only in https://ssojet.com/docs/en/organizations/team-management-api. It takes the signed-in user's access token, so ask the developer which client ID it expects.
 
 **Headers:**
 ```bash
@@ -33,7 +33,7 @@ Authorization: Bearer ${MANAGEMENT_TOKEN}
 
 **Query Parameters:**
 ```bash
-client_id=<management_client_id>
+client_id=<application_client_id>
 ```
 
 ## Endpoint Catalog

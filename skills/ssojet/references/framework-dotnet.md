@@ -57,7 +57,7 @@ The redirect URI is built from the request host and `CallbackPath`, so register 
 
 SSO accounts are matched by `sub` only (the `ssojet_id` column). An existing password account with the same email is rejected with `account_exists`, never linked automatically. To link one, add a flow that its owner starts while signed in with their password: run the SSO login and, after all checks pass, save the verified `sub` in `ssojet_id` on the signed-in account.
 
-The account lookup runs in `OnTicketReceived`, after every token check has passed. Do not create accounts in `OnTokenValidated`: in the code flow it runs before the `nonce` check. Add this placeholder store so the sample runs on its own:
+The account lookup runs in `OnTicketReceived`, after every token check has passed. Do not create accounts in `OnTokenValidated`: in the code flow it runs before the `nonce` check. The store below is a placeholder so the sample runs on its own. If the app already stores users (it does if it has a password login), do not add this placeholder: implement these functions as queries on that table and put that table's IDs in the session. Use the placeholder only in an app with no user table; its IDs are not your users' IDs, so never write them to a session key or claim your password login reads.
 
 ```csharp
 // Services/UserStore.cs
@@ -169,7 +169,8 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
                 user = users.CreateSsoUser(sub, email, name);
             }
 
-            // The session holds the local account. Use the claims your password login uses.
+            // The session holds the local account. With queries on your own user table, use the
+            // claims your password login uses. Never put placeholder IDs in a claim it reads.
             context.Principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id),

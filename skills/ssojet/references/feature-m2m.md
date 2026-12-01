@@ -49,7 +49,7 @@ async function getManagementToken() {
 
 Reference: https://ssojet.com/docs/en/authentication/machine-to-machine-authentication
 
-The examples below fetch a token for calling your own API. In them, `SSOJET_CLIENT_ID` and `SSOJET_CLIENT_SECRET` hold the M2M application's credentials; if the same project also has SSOJet login, store the M2M credentials under separate names.
+The examples below fetch a token for calling your own API with the M2M application's credentials, `SSOJET_M2M_CLIENT_ID` and `SSOJET_M2M_CLIENT_SECRET`.
 
 Fetching a token protects nothing by itself. The API that receives it must validate each bearer token: signature against the issuer's JWKS, `iss` equal to the issuer URL with its trailing slash, `exp`, and the expected audience and scopes.
 
@@ -78,8 +78,8 @@ async function getM2MToken() {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'client_credentials',
-      client_id: process.env.SSOJET_CLIENT_ID,
-      client_secret: process.env.SSOJET_CLIENT_SECRET,
+      client_id: process.env.SSOJET_M2M_CLIENT_ID,
+      client_secret: process.env.SSOJET_M2M_CLIENT_SECRET,
       // Optional. Left out when unset: URLSearchParams would send the text "undefined".
       ...(process.env.SSOJET_API_AUDIENCE && { audience: process.env.SSOJET_API_AUDIENCE }),
       scope: 'read:data write:data', // requested scopes
@@ -120,8 +120,8 @@ import requests
 def get_m2m_token():
     payload = {
         'grant_type': 'client_credentials',
-        'client_id': os.environ['SSOJET_CLIENT_ID'],
-        'client_secret': os.environ['SSOJET_CLIENT_SECRET'],
+        'client_id': os.environ['SSOJET_M2M_CLIENT_ID'],
+        'client_secret': os.environ['SSOJET_M2M_CLIENT_SECRET'],
         'scope': 'read:data write:data',
     }
     if os.getenv('SSOJET_API_AUDIENCE'):  # optional
@@ -166,8 +166,8 @@ import (
 
 func main() {
 	config := &clientcredentials.Config{
-		ClientID:     os.Getenv("SSOJET_CLIENT_ID"),
-		ClientSecret: os.Getenv("SSOJET_CLIENT_SECRET"),
+		ClientID:     os.Getenv("SSOJET_M2M_CLIENT_ID"),
+		ClientSecret: os.Getenv("SSOJET_M2M_CLIENT_SECRET"),
 		TokenURL:     "https://your-project.auth.ssojet.com/oauth2/token",
 		Scopes:       []string{"read:data", "write:data"},
 	}
@@ -202,8 +202,8 @@ var client = new HttpClient();
 var tokenRequest = new FormUrlEncodedContent(new[]
 {
     new KeyValuePair<string, string>("grant_type", "client_credentials"),
-    new KeyValuePair<string, string>("client_id", Environment.GetEnvironmentVariable("SSOJET_CLIENT_ID")!),
-    new KeyValuePair<string, string>("client_secret", Environment.GetEnvironmentVariable("SSOJET_CLIENT_SECRET")!),
+    new KeyValuePair<string, string>("client_id", Environment.GetEnvironmentVariable("SSOJET_M2M_CLIENT_ID")!),
+    new KeyValuePair<string, string>("client_secret", Environment.GetEnvironmentVariable("SSOJET_M2M_CLIENT_SECRET")!),
     new KeyValuePair<string, string>("scope", "read:data write:data"),
 });
 
@@ -231,8 +231,8 @@ record TokenResponse(
 curl -X POST https://your-project.auth.ssojet.com/oauth2/token \
   -H "Content-Type: application/x-www-form-urlencoded" \
   -d "grant_type=client_credentials" \
-  --data-urlencode "client_id=$SSOJET_CLIENT_ID" \
-  --data-urlencode "client_secret=$SSOJET_CLIENT_SECRET" \
+  --data-urlencode "client_id=$SSOJET_M2M_CLIENT_ID" \
+  --data-urlencode "client_secret=$SSOJET_M2M_CLIENT_SECRET" \
   -d "scope=read:data write:data"
 ```
 
@@ -256,8 +256,8 @@ async function getM2MToken() {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
       grant_type: 'client_credentials',
-      client_id: process.env.SSOJET_CLIENT_ID,
-      client_secret: process.env.SSOJET_CLIENT_SECRET,
+      client_id: process.env.SSOJET_M2M_CLIENT_ID,
+      client_secret: process.env.SSOJET_M2M_CLIENT_SECRET,
       scope: 'read:data write:data',
     }),
   });
@@ -276,7 +276,7 @@ async function getM2MToken() {
 
 ### Step 4: Test the Connection
 
-1. Set environment variables: `SSOJET_CLIENT_ID` and `SSOJET_CLIENT_SECRET`.
+1. Set environment variables: `SSOJET_M2M_CLIENT_ID` and `SSOJET_M2M_CLIENT_SECRET`.
 2. Run the script for your language.
 3. Verify that it runs without a token request error. Do not print the token to check it.
 4. Verify that the protected API responds successfully with the token.

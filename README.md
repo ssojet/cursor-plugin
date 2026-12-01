@@ -47,8 +47,10 @@ The plugin needs no credentials to install. When you integrate, create an applic
 | `SSOJET_CLIENT_ID` | Application client ID |
 | `SSOJET_CLIENT_SECRET` | Server apps only. Never ship it to a browser or mobile app |
 | `SSOJET_REDIRECT_URI` | Your callback URL, registered in the dashboard |
-| `SSOJET_MGMT_CLIENT_ID` | Management API calls only (team, tenant, user, and role features) |
-| `SSOJET_MGMT_CLIENT_SECRET` | Management API calls only. Server side, never in a browser or mobile app |
+| `SSOJET_MGMT_CLIENT_ID` | Requesting the Management API token (team, tenant, user, and role features) |
+| `SSOJET_MGMT_CLIENT_SECRET` | Requesting the Management API token. Server side, never in a browser or mobile app |
+| `SSOJET_M2M_CLIENT_ID` | Machine-to-machine calls to your own API only |
+| `SSOJET_M2M_CLIENT_SECRET` | Machine-to-machine calls to your own API only. Server side, never in a browser or mobile app |
 
 The two `SSOJET_MGMT_` values are separate from the login application's client ID and secret.
 

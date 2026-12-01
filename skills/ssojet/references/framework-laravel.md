@@ -307,7 +307,7 @@ class SSOController extends Controller
 
             if (! $user) {
                 // Never attach an SSO login to an existing account by email alone.
-                if (User::where('email', $ssojetUser->getEmail())->exists()) {
+                if (User::whereRaw('lower(email) = ?', [Str::lower($ssojetUser->getEmail())])->exists()) {
                     return redirect('/login?error=account_exists');
                 }
                 $user = User::forceCreate([

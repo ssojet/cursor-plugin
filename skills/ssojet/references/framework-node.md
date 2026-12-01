@@ -216,7 +216,7 @@ router.get('/callback', async (req, res, next) => {
   // New session ID after login prevents session fixation.
   req.session.regenerate((error) => {
     if (error) return next(error);
-    req.session.user = user;
+    req.session.ssoUser = user;
     res.redirect('/dashboard');
   });
 });
@@ -231,6 +231,8 @@ router.post('/logout', (req, res, next) => {
 
 export default router;
 ```
+
+This sample keeps SSOJet's claims in its own session and signs no one in to a local account. If your app has local accounts, after the callback succeeds find the account by `sub` (a unique, nullable `ssojet_id` column). If none matches and an account with the same email exists, redirect to `/login?error=account_exists`. Never load or link a local account by the SSO `email` alone. Then set the same session value your password login sets.
 
 **`app.js`**
 
@@ -260,8 +262,8 @@ app.get('/login', (req, res) => res.render('login'));
 app.use('/auth', authRoutes);
 
 app.get('/dashboard', (req, res) => {
-  if (!req.session.user) return res.redirect('/login');
-  res.json(req.session.user); // never interpolate claims into HTML unescaped
+  if (!req.session.ssoUser) return res.redirect('/login');
+  res.json(req.session.ssoUser); // never interpolate claims into HTML unescaped
 });
 
 const port = process.env.PORT || 3000;

@@ -324,6 +324,8 @@ public class DashboardController {
 </html>
 ```
 
+This sample keeps SSOJet's claims in its own session and signs no one in to a local account. If your app has local accounts, after the callback succeeds find the account by `sub` (a unique, nullable `ssojet_id` column). If none matches and an account with the same email exists, redirect to `/login?error=account_exists`. Never load or link a local account by the SSO `email` alone. Then set the same session value your password login sets.
+
 ### Step 3: Test the Modified Connection
 
 1. Start your application: `mvn spring-boot:run` or `./gradlew bootRun`.

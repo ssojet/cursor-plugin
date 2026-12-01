@@ -117,7 +117,7 @@ SSO accounts are matched by `sub` only (the `ssojet_id` column). An existing pas
 
 **1. Account Store** (`accounts.php`):
 
-A development placeholder so the sample runs on its own. Replace these functions with queries on your users table.
+A development placeholder so the sample runs on its own. If the app already stores users (it does if it has a password login), do not add this placeholder: implement these functions as queries on that table and put that table's IDs in the session. Use the placeholder only in an app with no user table; its IDs are not your users' IDs, so never write them to a session key or claim your password login reads.
 
 ```php
 <?php
@@ -270,7 +270,8 @@ try {
 
     // New session ID after login prevents session fixation.
     session_regenerate_id(true);
-    // Your app: set the same session values your password login sets.
+    // With queries on your own users table, set the same session values your password login sets.
+    // Never write placeholder IDs to a session key your password login reads.
     $_SESSION['user_id'] = $user['id'];
 
     header('Location: /dashboard.php');
